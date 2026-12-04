@@ -6,7 +6,7 @@ JD-Cloud RE-CP-02 专用固件。基于官方 OpenWrt 25.12.6 ImageBuilder（ram
 
 - apk.txt：原始软件包清单，含负号排除项。
 - files/etc/config/{network,firewall,dhcp,fstab}：将原 1.0.5C uci-defaults 脚本的静态配置直接写入 SquashFS。
-- files/zyc/.keep：保证固件存在 /zyc 挂载点。
+- files/data/.keep：保证固件存在 /data 挂载点。
 - scripts/verify.py：从实际 sysupgrade.bin 中读取 SquashFS，逐字节核对内置配置并核查软件包清单。
 - .github/workflows/build.yml：固定官方版本及 ImageBuilder SHA256，手动构建和上传。
 
@@ -16,12 +16,14 @@ JD-Cloud RE-CP-02 专用固件。基于官方 OpenWrt 25.12.6 ImageBuilder（ram
 - WAN DHCP / DHCPv6；wwan DHCP metric=10，wan metric=30，wwan6 引用 @wwan。
 - 禁用 LAN→WAN forwarding，关闭软件/硬件 flow offloading；WAN zone 增加 wwan/wwan6，保留官方其他规则。未配置代理前 LAN 客户端不会获得常规 WAN 转发，这是原脚本的行为。
 - DHCP 起始 100，数量 150，租期 7d；保留 dnsmasq 默认及 odhcpd 首启生成的双栈参数。
-- SD swap 使用 label zycswap；数据卷使用指定 UUID，EXT4 挂载 /zyc，rw,noatime,nodev,nosuid；禁用匿名挂载和 swap，启用已配置项自动挂载。
+- SD swap 使用 label zycswap；数据卷使用指定 UUID，EXT4 挂载 /data（独立应用、配置、缓存及持久化数据目录），rw,noatime,nodev,nosuid；禁用匿名挂载和 swap，启用已配置项自动挂载。
 - 不启用 Extroot，不格式化或修改 SD 卡分区，不使用预留 p2；静态 fstab 使官方 10-fstab 不再执行 block detect。原脚本可保留运行时探测到的其他条目，本固件无法预知这些条目，也不会自动创建；需要时手动添加。
-- 保留 v25.12.6 的板级网络默认分支 lan1～lan4 和 wan（DTS 仅显式启用 lan1～lan3，lan4 为上游默认配置中的额外端口）。不内置 MAC 地址、DUID 实际值、Wi-Fi 密码、SSH 私钥；官方设备检测及随机 DUID 生成仍保留，后者会修改 Overlay。Wi-Fi STA 连接需自行配置。
+- 依据 RE-CP-02 实际硬件及 DTS，仅将 lan1、lan2、lan3 加入 br-lan，保留独立 wan。不内置 MAC 地址、DUID 实际值、Wi-Fi 密码、SSH 私钥；官方设备检测及随机 DUID 生成仍保留，后者会修改 Overlay。Wi-Fi STA 连接需自行配置。
 - 不内置原自定义首次启动脚本，不禁用官方通用初始化脚本。运行时仍可能有正常的 Overlay 修改。
 
 ## 验证与刷机
+
+旧版使用 `/zyc` 的外部应用脚本（例如 Mihomo 启动脚本）需同步更新为 `/data`；数据卷 UUID 不变，无需重新格式化或迁移 SD 卡内文件。
 
 仅适用于已运行兼容 OpenWrt 的 JD-Cloud RE-CP-02；官方提供 sysupgrade.bin 而非通用 factory.bin。刷机前备份配置和 SD 数据；如需使用固件内置默认配置，不保留旧配置（旧 Overlay 或 Extroot 可能遮盖新配置）。不要绕过设备或镜像校验。
 

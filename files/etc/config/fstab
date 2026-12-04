@@ -12,7 +12,7 @@ config swap
 
 config mount
 	option uuid '6e56e9a6-b8b4-4ec0-a627-9c2d1a5589a7'
-	option target '/zyc'
+	option target '/data'
 	option fstype 'ext4'
 	option options 'rw,noatime,nodev,nosuid'
 	option enabled '1'

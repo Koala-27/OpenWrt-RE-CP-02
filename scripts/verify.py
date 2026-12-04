@@ -14,7 +14,7 @@ assert image.stat().st_size <= 16000 * 1024 + 65536, "Image exceeds profile limi
 data = image.read_bytes()
 expected = {f"etc/config/{name}": (files / "etc/config" / name).read_bytes()
             for name in ("network", "firewall", "dhcp", "fstab")}
-expected["zyc/.keep"] = (files / "zyc/.keep").read_bytes()
+expected["data/.keep"] = (files / "data/.keep").read_bytes()
 offset = -1
 while True:
     offset = data.find(b"hsqs", offset + 1)
