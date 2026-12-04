@@ -7,7 +7,7 @@ config global
 	option check_fs '0'
 
 config swap
-	option label 'zycswap'
+	option label 'swap'
 	option enabled '1'
 
 config mount
