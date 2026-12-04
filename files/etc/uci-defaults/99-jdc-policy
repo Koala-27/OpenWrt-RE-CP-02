@@ -3,6 +3,13 @@
 /bin/sh -eu <<'POLICY'
 [ "$(cat /tmp/sysinfo/board_name)" = jdcloud,re-cp-02 ]
 [ "$(uci get network.lan.device)" = br-lan ]
+# The upstream ramips fallback includes a disabled switch port on this board.
+for section in $(uci show network | sed -n 's/^network\.\([^=]*\)=device$/\1/p'); do
+    [ "$(uci -q get "network.$section.name")" = br-lan ] || continue
+    case " $(uci get "network.$section.ports") " in
+        *" lan4 "*) uci del_list "network.$section.ports=lan4" ;;
+    esac
+done
 uci set network.lan.ipaddr=192.168.2.1/24
 uci set network.lan.ip6assign=60
 uci set network.globals.ula_prefix=fd93:767d:f493::/48
