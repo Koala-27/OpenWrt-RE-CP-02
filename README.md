@@ -6,12 +6,14 @@ JD-Cloud RE-CP-02 专用固件。基于官方 OpenWrt 25.12.6 ImageBuilder（ram
 
 - apk.txt：原始软件包清单，含负号排除项。
 - files/etc/config/{network,firewall,dhcp,fstab}：将原 1.0.5C uci-defaults 脚本的静态配置直接写入 SquashFS。
+- files/etc/config/system：直接内置中国上海时区，保留官方系统默认值与设备兼容版本。
 - files/data/.keep：保证固件存在 /data 挂载点。
 - scripts/verify.py：从实际 sysupgrade.bin 中读取 SquashFS，逐字节核对内置配置并核查软件包清单。
 - .github/workflows/build.yml：固定官方版本及 ImageBuilder SHA256，手动构建、验证、上传 Artifacts 及发布 Release。
 
 ## 默认配置
 
+- 系统时区：Asia/Shanghai（CST-8，UTC+08:00），保留官方 NTP 服务器及 RE-CP-02 的 compat_version=1.1。
 - LAN: 192.168.2.1/24，IPv6 分配 /60，ULA fd93:767d:f493::/48，packet steering=1。
 - WAN DHCP / DHCPv6；wwan DHCP metric=10，wan metric=30，wwan6 引用 @wwan。
 - 禁用 LAN→WAN forwarding，关闭软件/硬件 flow offloading；WAN zone 增加 wwan/wwan6，保留官方其他规则。未配置代理前 LAN 客户端不会获得常规 WAN 转发，这是原脚本的行为。
@@ -30,11 +32,13 @@ JD-Cloud RE-CP-02 专用固件。基于官方 OpenWrt 25.12.6 ImageBuilder（ram
 启动后检查：
 
     cat /tmp/sysinfo/board_name
-    for f in network firewall dhcp fstab; do cat "/rom/etc/config/$f"; done
+    for f in network firewall dhcp fstab system; do cat "/rom/etc/config/$f"; done
     uci show network
     uci show firewall
     uci show dhcp
     uci show fstab
+    uci show system
+    date
     df -h
     block info
     cat /proc/swaps

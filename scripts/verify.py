@@ -13,7 +13,7 @@ image = images[0]
 assert image.stat().st_size <= 16000 * 1024 + 65536, "Image exceeds profile limit plus metadata"
 data = image.read_bytes()
 expected = {f"etc/config/{name}": (files / "etc/config" / name).read_bytes()
-            for name in ("network", "firewall", "dhcp", "fstab")}
+            for name in ("network", "firewall", "dhcp", "fstab", "system")}
 expected["data/.keep"] = (files / "data/.keep").read_bytes()
 offset = -1
 while True:
