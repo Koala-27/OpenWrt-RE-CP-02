@@ -56,3 +56,34 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 14
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified firmware
+        uses: actions/download-artifact@v7
+        with:
+          name: OpenWrt-25.12.6-RE-CP-02
+          path: dist
+
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum -c sha256sums
+          tag="v25.12.6-build.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          assets=()
+          while IFS= read -r -d '' file; do
+            assets+=("$file")
+          done < <(find . -maxdepth 1 -type f -print0 | sort -z)
+          gh release create "$tag" "${assets[@]}" \
+            --target "$GITHUB_SHA" \
+            --title "OpenWrt 25.12.6 RE-CP-02 - Build ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
+            --notes "JD-Cloud RE-CP-02 | ramips/mt7621 | SquashFS. Built from commit $GITHUB_SHA. Firmware and package manifest verified; check sha256sums before flashing."

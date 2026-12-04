@@ -1,6 +1,6 @@
 # OpenWrt-RE-CP-02
 
-JD-Cloud RE-CP-02 专用固件。基于官方 OpenWrt 25.12.6 ImageBuilder（ramips/mt7621，PROFILE=jdcloud_re-cp-02），不编译内核，不使用第三方软件源。仅通过 Actions → Build OpenWrt 25.12.6 → Run workflow 手动构建；push、PR、定时任务均不触发。构建结果在该次运行的 Artifacts 中下载，不自动发布 Release。
+JD-Cloud RE-CP-02 专用固件。基于官方 OpenWrt 25.12.6 ImageBuilder（ramips/mt7621，PROFILE=jdcloud_re-cp-02），不编译内核，不使用第三方软件源。仅通过 Actions → Build OpenWrt 25.12.6 → Run workflow 手动构建；push、PR、定时任务均不触发。构建及验证成功后自动发布 GitHub Release，同时保留该次运行的 Artifacts（14 天）。Release 标签为 `v25.12.6-build.<run_number>.<run_attempt>`，指向实际构建提交，每次运行或重试独立发布，不覆盖历史固件。
 
 ## 文件
 
@@ -8,7 +8,7 @@ JD-Cloud RE-CP-02 专用固件。基于官方 OpenWrt 25.12.6 ImageBuilder（ram
 - files/etc/config/{network,firewall,dhcp,fstab}：将原 1.0.5C uci-defaults 脚本的静态配置直接写入 SquashFS。
 - files/data/.keep：保证固件存在 /data 挂载点。
 - scripts/verify.py：从实际 sysupgrade.bin 中读取 SquashFS，逐字节核对内置配置并核查软件包清单。
-- .github/workflows/build.yml：固定官方版本及 ImageBuilder SHA256，手动构建和上传。
+- .github/workflows/build.yml：固定官方版本及 ImageBuilder SHA256，手动构建、验证、上传 Artifacts 及发布 Release。
 
 ## 默认配置
 
