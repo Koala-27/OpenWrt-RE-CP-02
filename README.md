@@ -1,56 +1,20 @@
-# OpenWrt-RE-CP-02
+# OpenWrt 25.12.6 · JD-Cloud RE-CP-02
 
-JD-Cloud RE-CP-02 专用固件。基于官方 OpenWrt 25.12.6 ImageBuilder（ramips/mt7621，PROFILE=jdcloud_re-cp-02），不编译内核，不使用第三方软件源。仅通过 Actions → Build OpenWrt 25.12.6 → Run workflow 手动构建；push、PR、定时任务均不触发。构建及验证成功后自动发布 GitHub Release，同时保留该次运行的 Artifacts（14 天）。Release 标签为 `v25.12.6-build.<run_number>.<run_attempt>`，指向实际构建提交，每次运行或重试独立发布，不覆盖历史固件。
+在 Actions 中手动运行 Build OpenWrt 25.12.6。工作流校验官方 ImageBuilder 散列、测试配方、构建并检查实际 SquashFS、设备元数据、镜像大小与软件清单，通过后上传 Artifact 并发布对应提交的 Release。推送本身不会启动构建。
 
-## 文件
+| 配置时机 | 内容与理由 |
+| --- | --- |
+| 板级首次生成 | config_generate 只在 network 或 system 文件为空或缺失时生成对应文件。让其从 board.json 创建 DSA 端口、WAN、设备 MAC、兼容版本、LED 与系统默认项。现机报告 lan1 至 lan4，旧配方仅列出三个，端口归属应跟随实际固件的板级检测。DHCP 基础配置来自 dnsmasq 和 odhcpd 软件包。 |
+| SquashFS 固定文件 | fstab 供 preinit 在可写层建立前选择 Extroot。防火墙固定关闭 LAN→WAN 直转发及流量卸载，并把 wwan/wwan6 纳入 WAN 区。更换上游防火墙版本时需复审这份完整配置。 |
+| 内置策略、首启写入 | 99-jdc-policy 在板级生成后设置 LAN 192.168.2.1/24、ULA、IPv6 /60、packet steering、DHCP 7 天、上海时区及 WWAN 双栈。IPv4 无线 metric 10、有线 30。保留板级端口、系统及 IPv6 服务的其余默认值。 |
+| 开机后配置 | 通过有线 LAN 设置管理密码、公钥、Wi-Fi STA/SSID/密码、2.4 GHz AP，以及 Mihomo 订阅、DNS 接管、节点小宝、Samba、上游访问例外。恢复服务前 LAN 客户端的普通公网转发关闭。 |
 
-- apk.txt：原始软件包清单，含负号排除项。
-- files/etc/config/{network,firewall,dhcp,fstab}：将原 1.0.5C uci-defaults 脚本的静态配置直接写入 SquashFS。
-- files/etc/config/system：直接内置中国上海时区，保留官方系统默认值与设备兼容版本。
-- files/data/.keep：保证固件存在 /data 挂载点。
-- scripts/verify.py：从实际 sysupgrade.bin 中读取 SquashFS，逐字节核对内置配置并核查软件包清单。
-- .github/workflows/build.yml：固定官方版本及 ImageBuilder SHA256，手动构建、验证、上传 Artifacts 及发布 Release。
+## SD 与升级
 
-## 默认配置
+p1 按标签 `swap` 启用，p2 按 UUID `58cda07b-e7ae-4046-8610-4f409f5f564e` 作为默认 ext4 Extroot（/overlay），p3 按 UUID `6e56e9a6-b8b4-4ec0-a627-9c2d1a5589a7` 挂到 /data。固件不会分区或格式化。实机检查时 p1 仍叫 zycswap，刷机前需把实际标签调整为 swap，或提供已经准备好的卡。外部应用的挂载检查和绝对路径也要从 /zyc 改到 /data。
 
-- 系统时区：Asia/Shanghai（CST-8，UTC+08:00），保留官方 NTP 服务器及 RE-CP-02 的 compat_version=1.1。
-- LAN: 192.168.2.1/24，IPv6 分配 /60，ULA fd93:767d:f493::/48，packet steering=1。
-- WAN DHCP / DHCPv6；wwan DHCP metric=10，wan metric=30，wwan6 引用 @wwan。
-- 禁用 LAN→WAN forwarding，关闭软件/硬件 flow offloading；WAN zone 增加 wwan/wwan6，保留官方其他规则。未配置代理前 LAN 客户端不会获得常规 WAN 转发，这是原脚本的行为。
-- DHCP 起始 100，数量 150，租期 7d；保留 dnsmasq 默认及 odhcpd 首启生成的双栈参数。
-- SD swap 使用 label zycswap；数据卷使用指定 UUID，EXT4 挂载 /data（独立应用、配置、缓存及持久化数据目录），rw,noatime,nodev,nosuid；禁用匿名挂载和 swap，启用已配置项自动挂载。
-- 不启用 Extroot，不格式化或修改 SD 卡分区，不使用预留 p2；静态 fstab 使官方 10-fstab 不再执行 block detect。原脚本可保留运行时探测到的其他条目，本固件无法预知这些条目，也不会自动创建；需要时手动添加。
-- 依据 RE-CP-02 实际硬件及 DTS，仅将 lan1、lan2、lan3 加入 br-lan，保留独立 wan。不内置 MAC 地址、DUID 实际值、Wi-Fi 密码、SSH 私钥；官方设备检测及随机 DUID 生成仍保留，后者会修改 Overlay。Wi-Fi STA 连接需自行配置。
-- 不内置原自定义首次启动脚本，不禁用官方通用初始化脚本。运行时仍可能有正常的 Overlay 修改。
+干净部署使用已备份、空的 p2。已有 upper/work 或旧 Extroot 标记的卡可能覆盖新镜像配置或回退到内部闪存；后续升级也要单独备份检查 p2，LuCI 取消保留配置不会擦除 SD。p2 未就绪时可能使用内部 overlay，在确认挂载前不要向其安装 Samba 或恢复大文件。
 
-## 验证与刷机
+构建前可运行 `python scripts/test_recipe.py`。刷前比对 Release 的 sha256sums，在路由器用 `sysupgrade -T /tmp/镜像.bin` 校验。刷后从仓库在支持输入重定向的终端运行 `ssh root@192.168.2.1 sh -s < scripts/check_device.sh`，核实实际挂载。只有实机冷启动能验证读卡时序与 Extroot 切换。
 
-旧版使用 `/zyc` 的外部应用脚本（例如 Mihomo 启动脚本）需同步更新为 `/data`；数据卷 UUID 不变，无需重新格式化或迁移 SD 卡内文件。
-
-仅适用于已运行兼容 OpenWrt 的 JD-Cloud RE-CP-02；官方提供 sysupgrade.bin 而非通用 factory.bin。刷机前备份配置和 SD 数据；如需使用固件内置默认配置，不保留旧配置（旧 Overlay 或 Extroot 可能遮盖新配置）。不要绕过设备或镜像校验。
-
-启动后检查：
-
-    cat /tmp/sysinfo/board_name
-    for f in network firewall dhcp fstab system; do cat "/rom/etc/config/$f"; done
-    uci show network
-    uci show firewall
-    uci show dhcp
-    uci show fstab
-    uci show system
-    date
-    df -h
-    block info
-    cat /proc/swaps
-
-## 上游依据
-
-- https://downloads.openwrt.org/releases/25.12.6/targets/ramips/mt7621/
-- https://github.com/openwrt/openwrt/blob/v25.12.6/target/linux/ramips/mt7621/base-files/etc/board.d/02_network
-- https://github.com/openwrt/openwrt/blob/v25.12.6/target/linux/ramips/dts/mt7621_jdcloud_re-cp-02.dts
-- https://github.com/openwrt/openwrt/blob/v25.12.6/package/base-files/files/bin/config_generate
-- https://github.com/openwrt/firewall4/blob/b6e5157527d361f99ad52eaa6da273cb0f2dfd59/root/etc/config/firewall
-- https://github.com/openwrt/openwrt/blob/v25.12.6/package/network/services/dnsmasq/files/dhcp.conf
-- https://github.com/openwrt/openwrt/blob/v25.12.6/package/network/services/odhcpd/files/odhcpd.defaults
-
-首次提交未运行构建，也未进行实机验证。
+[上游 config_generate](https://github.com/openwrt/openwrt/blob/v25.12.6/package/base-files/files/bin/config_generate) · [官方镜像与 ImageBuilder](https://downloads.openwrt.org/releases/25.12.6/targets/ramips/mt7621/)

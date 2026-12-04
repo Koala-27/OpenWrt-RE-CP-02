@@ -16,3 +16,10 @@ config mount
 	option fstype 'ext4'
 	option options 'rw,noatime,nodev,nosuid,errors=remount-ro'
 	option enabled '1'
+
+config mount 'extroot'
+	option uuid '58cda07b-e7ae-4046-8610-4f409f5f564e'
+	option target '/overlay'
+	option fstype 'ext4'
+	option options 'rw,noatime'
+	option enabled '1'

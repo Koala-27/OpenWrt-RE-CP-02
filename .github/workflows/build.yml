@@ -19,6 +19,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
+      - name: Test device recipe
+        run: |
+          python3 scripts/test_recipe.py
+          sh -n files/etc/uci-defaults/99-jdc-policy
+          sh -n scripts/check_device.sh
+
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -45,7 +51,7 @@ jobs:
 
       - name: Verify firmware and baked-in configuration
         run: |
-          python3 scripts/verify.py dist files apk.txt
+          python3 scripts/verify.py dist files apk.txt "$RUNNER_TEMP/imagebuilder/staging_dir/host/bin/fwtool"
           cd dist
           sha256sum -c sha256sums
 

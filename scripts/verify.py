@@ -1,44 +1,70 @@
 #!/usr/bin/env python3
-"""Check the actual sysupgrade SquashFS, not just the staging directory."""
+"""Validate one ImageBuilder output before release."""
+import json
 import pathlib
 import subprocess
 import sys
+import tempfile
 
-dist, files, packages = map(pathlib.Path, sys.argv[1:])
-images = list(dist.glob("*jdcloud_re-cp-02*squashfs-sysupgrade.bin"))
-assert len(images) == 1, f"Expected one sysupgrade image: {images}"
-image = images[0]
-# Device firmware partition: 0xf70000 bytes (DTS).
-# ImageBuilder performs its own image size checks; metadata may follow payload.
-assert image.stat().st_size <= 16000 * 1024 + 65536, "Image exceeds profile limit plus metadata"
-data = image.read_bytes()
-expected = {f"etc/config/{name}": (files / "etc/config" / name).read_bytes()
-            for name in ("network", "firewall", "dhcp", "fstab", "system")}
-expected["data/.keep"] = (files / "data/.keep").read_bytes()
-offset = -1
-while True:
-    offset = data.find(b"hsqs", offset + 1)
-    if offset < 0:
-        sys.exit("No SquashFS containing all expected files found")
-    # Validate magic candidates using the real filesystem reader.
-    for path, content in expected.items():
-        result = subprocess.run(
-            ["unsquashfs", "-o", str(offset), "-cat", str(image), path],
-            capture_output=True,
-        )
-        if result.returncode or result.stdout != content:
+
+def require(condition, message):
+    if not condition:
+        raise SystemExit(message)
+
+
+def one(directory, pattern):
+    matches = list(directory.glob(pattern))
+    require(len(matches) == 1, f"Expected one {pattern}, got {matches}")
+    return matches[0]
+
+
+def verify_metadata(info):
+    devices = info.get("new_supported_devices", info.get("supported_devices", []))
+    require("jdcloud,re-cp-02" in devices, "Wrong supported device")
+    require(info.get("compat_version") == "1.1", "Unexpected DSA compatibility version")
+    version = info["version"]
+    require((version["version"], version["target"], version["board"]) ==
+            ("25.12.6", "ramips/mt7621", "jdcloud_re-cp-02"), "Wrong build profile")
+
+
+def main(dist, files, packages, fwtool):
+    image = one(dist, "*jdcloud_re-cp-02-squashfs-sysupgrade.bin")
+    require(0 < image.stat().st_size <= 0xf70000, "Outside physical firmware partition limit")
+    with tempfile.TemporaryDirectory() as temp:
+        metadata = pathlib.Path(temp) / "metadata.json"
+        subprocess.run([fwtool, "-i", metadata, image], check=True)
+        info = json.loads(metadata.read_bytes())
+        verify_metadata(info)
+
+    expected = {p.relative_to(files).as_posix(): p.read_bytes()
+                for p in files.rglob("*") if p.is_file()}
+    data = image.read_bytes()
+    offset = data.find(b"hsqs")
+    while offset >= 0:
+        base = ["unsquashfs", "-o", str(offset)]
+        for path, content in expected.items():
+            result = subprocess.run(base + ["-cat", image, path], capture_output=True)
+            if result.returncode or result.stdout != content:
+                break
+        else:
+            listing = subprocess.check_output(base + ["-ll", image], text=True)
+            for module in ("mmc", "mmc-mtk", "30-fs-ext4"):
+                require(f"/etc/modules-boot.d/{module} -> ../modules.d/{module}" in listing,
+                        f"Missing preinit module link for {module}")
             break
-    else:
-        print(f"Verified all {len(expected)} embedded files at SquashFS offset {offset}")
-        break
+        offset = data.find(b"hsqs", offset + 1)
+    require(offset >= 0, "Embedded files differ or SquashFS missing")
 
-manifests = list(dist.glob("*.manifest"))
-assert len(manifests) == 1, f"Expected one package manifest: {manifests}"
-installed = {line.split()[0] for line in manifests[0].read_text().splitlines() if line.strip()}
-requested = packages.read_text().split()
-# ABI-suffixed library names are resolved by ImageBuilder; check exact
-# exclusions and explicitly requested non-library packages.
-missing = [p for p in requested if not p.startswith(("-", "lib")) and p not in installed]
-unexpected = [p[1:] for p in requested if p.startswith("-") and p[1:] in installed]
-assert not missing and not unexpected, f"Missing: {missing}; unexpected: {unexpected}"
-print(f"Verified package manifest; {image.name}: {image.stat().st_size} bytes")
+    manifest = one(dist, "*.manifest")
+    installed = {line.split()[0] for line in manifest.read_text().splitlines() if line.strip()}
+    aliases = {"libgcc": "libgcc1", "libustream-mbedtls": "libustream-mbedtls20201210"}
+    for token in packages.read_text().split():
+        if token.startswith("-"):
+            require(token[1:] not in installed, f"Unexpected {token[1:]}")
+        else:
+            require(token in installed or aliases.get(token) in installed, f"Missing {token}")
+    print(f"Verified {image.name}, {image.stat().st_size} bytes, {len(installed)} packages")
+
+
+if __name__ == "__main__":
+    main(*(pathlib.Path(arg).resolve() for arg in sys.argv[1:]))

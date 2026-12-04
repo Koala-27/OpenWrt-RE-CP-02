@@ -1,0 +1,24 @@
+#!/bin/sh
+# config_generate and the vendor defaults have already populated the board facts.
+/bin/sh -eu <<'POLICY'
+[ "$(cat /tmp/sysinfo/board_name)" = jdcloud,re-cp-02 ]
+[ "$(uci get network.lan.device)" = br-lan ]
+uci set network.lan.ipaddr=192.168.2.1/24
+uci set network.lan.ip6assign=60
+uci set network.globals.ula_prefix=fd93:767d:f493::/48
+uci set network.globals.packet_steering=1
+uci set network.wan.metric=30
+uci set network.wwan=interface
+uci set network.wwan.proto=dhcp
+uci set network.wwan.metric=10
+uci set network.wwan6=interface
+uci set network.wwan6.device=@wwan
+uci set network.wwan6.proto=dhcpv6
+uci set dhcp.lan.start=100
+uci set dhcp.lan.limit=150
+uci set dhcp.lan.leasetime=7d
+uci set 'system.@system[0].timezone=CST-8'
+uci set 'system.@system[0].zonename=Asia/Shanghai'
+for package in network dhcp system; do uci commit "$package"; done
+POLICY
+exit $?
