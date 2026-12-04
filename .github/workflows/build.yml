@@ -22,7 +22,6 @@ jobs:
       - name: Test device recipe
         run: |
           python3 scripts/test_recipe.py
-          sh -n files/etc/uci-defaults/99-jdc-policy
           sh -n scripts/check_device.sh
 
       - name: Install build dependencies

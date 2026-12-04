@@ -42,8 +42,14 @@ class RecipeTests(unittest.TestCase):
         ])
 
     def test_board_generated_files(self):
-        for name in ("network", "system", "wireless", "dhcp"):
+        for name in ("system", "wireless", "dhcp"):
             self.assertFalse((ROOT / "files/etc/config" / name).exists(), name)
+
+    def test_baked_network_without_custom_boot_hooks(self):
+        network = (ROOT / "files/etc/config/network").read_text()
+        self.assertIn("list ipaddr '192.168.2.1/24'", network)
+        self.assertNotIn("lan4", network)
+        self.assertFalse((ROOT / "files/etc/uci-defaults").exists())
 
     def test_packages(self):
         packages = (ROOT / "apk.txt").read_text().split()

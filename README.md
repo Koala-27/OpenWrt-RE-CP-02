@@ -4,10 +4,10 @@
 
 | 配置时机 | 内容与理由 |
 | --- | --- |
-| 板级首次生成 | config_generate 只在 network 或 system 文件为空或缺失时生成对应文件。让其从 board.json 创建 DSA 端口、WAN、设备 MAC、兼容版本、LED 与系统默认项。本机只有 lan1–lan3 和独立 WAN。上游 ramips 通用默认值会额外声明 lan4，首启策略从 br-lan 剔除该条目。DHCP 基础配置来自 dnsmasq 和 odhcpd 软件包。 |
+| 板级首次生成 | 系统配置由 config_generate 生成，DHCP 基础配置由 dnsmasq 和 odhcpd 提供。 |
 | SquashFS 固定文件 | fstab 供 preinit 在可写层建立前选择 Extroot。防火墙固定关闭 LAN→WAN 直转发及流量卸载，并把 wwan/wwan6 纳入 WAN 区。更换上游防火墙版本时需复审这份完整配置。 |
-| 内置策略、首启写入 | 99-jdc-policy 在板级生成后设置 LAN 192.168.2.1/24、ULA、IPv6 /60、packet steering、DHCP 7 天、上海时区及 WWAN 双栈。IPv4 无线 metric 10、有线 30。保留板级端口、系统及 IPv6 服务的其余默认值。 |
-| 开机后配置 | 通过有线 LAN 设置管理密码、公钥、Wi-Fi STA/SSID/密码、2.4 GHz AP，以及 Mihomo 订阅、DNS 接管、节点小宝、Samba、上游访问例外。恢复服务前 LAN 客户端的普通公网转发关闭。 |
+| 内置网络 | 使用 timezone 标签中的静态 network，包含三个 LAN 口、独立 WAN、192.168.2.1/24 和 WWAN 双栈接口。 |
+| 开机后配置 | 自行上传并运行所需配置脚本，例如设置上海时区和 7 天 DHCP 租期。通过有线 LAN 设置管理密码、公钥、Wi-Fi STA/SSID/密码、2.4 GHz AP，以及 Mihomo 订阅、DNS 接管、节点小宝、Samba、上游访问例外。恢复服务前 LAN 客户端的普通公网转发关闭。 |
 
 ## SD 与升级
 
