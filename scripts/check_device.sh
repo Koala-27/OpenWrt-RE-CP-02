@@ -1,9 +1,22 @@
 #!/bin/sh
-# Read-only post-flash acceptance test. Run via: ssh root@192.168.2.1 sh -s < scripts/check_device.sh
+# Run over SSH at the management address assigned by the upstream DHCP server.
 set -eu
 [ "$(cat /tmp/sysinfo/board_name)" = jdcloud,re-cp-02 ]
-awk '$1=="/dev/mmcblk0p2" && $2=="/overlay" && $3=="ext4"{ok=1} END{exit !ok}' /proc/mounts || { echo 'Extroot inactive'; exit 1; }
-awk '$1=="/dev/mmcblk0p3" && $2=="/data" && $3=="ext4"{ok=1} END{exit !ok}' /proc/mounts || { echo 'Data mount missing'; exit 1; }
-grep -q '^/dev/mmcblk0p1[[:space:]]' /proc/swaps || { echo 'SD swap inactive'; exit 1; }
-[ "$(uci get network.lan.ipaddr)" = 192.168.2.1/24 ]
-echo 'Extroot, data, swap and LAN defaults verified'
+[ "$(uci get network.lan.proto)" = dhcp ]
+[ "$(uci get network.lan.device)" = br-lan ]
+for port in lan1 lan2 lan3 wan; do
+    [ -d "/sys/class/net/br-lan/brif/$port" ] || { echo "Missing bridge port: $port"; exit 1; }
+done
+for service in dnsmasq odhcpd mihomo owjdxb; do
+    if pidof "$service" >/dev/null; then
+        echo "Unexpected service: $service"
+        exit 1
+    fi
+done
+[ -z "$(ls /sys/class/ieee80211/ 2>/dev/null)" ]
+if grep -q '^/dev/mmcblk0p2 /overlay ' /proc/mounts; then
+    echo 'Old SD overlay active'
+    exit 1
+fi
+ip -4 addr show dev br-lan | grep 'inet '
+echo 'Switch bridge and management address verified'
